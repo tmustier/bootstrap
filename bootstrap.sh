@@ -187,6 +187,9 @@ job_homebrew() {
   if [ ! -x /opt/homebrew/bin/brew ]; then
     sudo mkdir -p /opt/homebrew && sudo chown "$USER:admin" /opt/homebrew && sudo chmod 775 /opt/homebrew || return 1
     git clone --quiet https://github.com/Homebrew/brew /opt/homebrew || return 1
+  else
+    # One that was already here may be too old to know today's apps.
+    /opt/homebrew/bin/brew update --quiet
   fi
   # shellcheck disable=SC2016
   grep -qs 'brew shellenv' "$HOME/.zprofile" || echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >>"$HOME/.zprofile"
@@ -419,13 +422,19 @@ job_apps() {
   install_from_feed Amp https://static.ampcode.com/mac/appcast.xml &
   # Antigravity's command line (agy), from Google's installer into ~/.local/bin; it updates itself.
   if [ -x "$HOME/.local/bin/agy" ]; then note "agy already installed"; else curl -fsSL https://antigravity.google/cli/install.sh | bash; fi &
-  # One command, so Homebrew downloads them all at once. One app failing, for example one installed
-  # outside Homebrew, doesn't stop the rest.
+  # One command, so Homebrew downloads them all at once. One app failing doesn't stop the rest.
+  # --adopt: an app that is already here stays as it is and Homebrew takes it on, rather than failing.
   # shellcheck disable=SC2046
-  brew install --cask $(brew bundle list --cask --file="$REPO/Brewfile" | grep -vxE 'google-chrome|tailscale-app') ||
+  brew install --cask --adopt $(brew bundle list --cask --file="$REPO/Brewfile" | grep -vxE 'google-chrome|tailscale-app') ||
     note "some Homebrew installs failed (see above)"
   until_accessibility
-  brew install --cask tailscale-app || note "Tailscale failed (see above)"
+  # Its installer would run over one that is already here, which may be signed in, or the App Store's.
+  if [ -d /Applications/Tailscale.app ]; then
+    note "Tailscale already installed"
+  else
+    touch "$STATE/new-tailscale"
+    brew install --cask tailscale-app || { note "Tailscale failed (see above)"; touch "$STATE/tailscale-not-installed"; }
+  fi
   wait
   need chrome && tools_env || return 1
   { brewfile_paths; printf '%s\n' /Applications/Rex.app /Applications/Amp.app "$HOME/.local/bin/agy"; } |
@@ -490,7 +499,12 @@ if [ "${BOOTSTRAP_NO_PI:-}" != 1 ]; then
   job permissions
 
   job_connect_chrome() {
-    need permissions chrome ui_harness && node_env && node "$REPO/scripts/connect-chrome.mjs" "$UI_HARNESS" "$ACCESS"
+    need permissions chrome ui_harness && node_env || return 1
+    node "$REPO/scripts/connect-chrome.mjs" "$UI_HARNESS" "$ACCESS"
+    local code=$?
+    # 3: Chrome takes no connections, because someone has used it here without allowing them.
+    [ "$code" = 3 ] || return "$code"
+    touch "$STATE/chrome-not-connected"
   }
   job connect_chrome
 
@@ -502,16 +516,19 @@ if [ "${BOOTSTRAP_NO_PI:-}" != 1 ]; then
   # Only Accessibility, not the other permissions: a box here could cover the password sheet they wait for.
   job_tailscale() {
     until ax_on; do sleep 0.5; done
-    until [ -d /Applications/Tailscale.app ]; do [ ! -e "$STATE/apps.ok" ] && [ ! -e "$STATE/apps.failed" ] || return 1; sleep 1; done
+    until [ -e "$STATE/new-tailscale" ] || [ -e "$STATE/apps.ok" ] || [ -e "$STATE/apps.failed" ]; do sleep 1; done
+    # One that was already here has had its first launch.
+    [ -e "$STATE/new-tailscale" ] || return 0
     local answered
     while true; do
       answered=""
       osascript -l JavaScript "$ACCESS" answer com.apple.UserNotificationCenter "VPN Configurations" Allow 2>/dev/null && answered=1
       osascript -l JavaScript "$ACCESS" answer com.apple.UserNotificationCenter "network extension" OK 2>/dev/null && answered=1
       if [ -z "$answered" ] && grep -q '"Tailscale"' <<<"$(scutil --nc list)" &&
-        grep -q 'io.tailscale.ipn.macsys.network-extension.*waiting for user' <<<"$(systemextensionsctl list 2>/dev/null)"; then
+        grep -qE 'io.tailscale.ipn.macsys.network-extension.*(waiting for user|activated enabled)' <<<"$(systemextensionsctl list 2>/dev/null)"; then
         return 0
       fi
+      [ -z "$answered" ] && [ -e "$STATE/tailscale-not-installed" ] && return 1
       sleep 0.5
     done
   }
@@ -587,7 +604,8 @@ covers() {
     settings) echo "git name and email, shell defaults, Ghostty, Rex and trackpad settings" ;;
     permissions) echo "Screen Recording and Full Disk Access for this terminal, as well as Accessibility" ;;
     ui_harness) echo "UI Harness" ;;
-    connect_chrome) echo "Chrome past its first run, connected to UI Harness; a page read and a full-screen screenshot both worked" ;;
+    connect_chrome) [ ! -e "$STATE/chrome-not-connected" ] || { echo "UI Harness's full-screen screenshot worked. LEFT FOR YOU, now: connecting Chrome (step 10 of /onboard), as it was already in use here without remote debugging"; return 0; }
+      echo "Chrome past its first run, connected to UI Harness; a page read and a full-screen screenshot both worked" ;;
     apps) echo "the apps in $REPO/Brewfile, Rex, Amp and agy, and the Dock" ;;
     tailscale) echo "Tailscale's first boxes" ;;
     vibes_update) echo "vibes update (its log is $LOGS/pi-update.log), which ends with vibes check" ;;

@@ -8,7 +8,7 @@ Sets up a Mac for [Pi](https://github.com/earendil-works/pi) with [Vibes](https:
 
 **Not Thomas?** This sets up his apps and settings, uses his name and email for git, and tells Pi that you are him. Fork it first, then change `tmustier/bootstrap` in the command above and in `bootstrap.sh`, the git name and email in `bootstrap.sh`, and [`config/AGENTS.md`](config/AGENTS.md).
 
-It asks for the Mac password once, then installs and configures everything below and starts Pi. Everything installs at once in the background, each job waiting only for the ones it needs, so Pi starts within minutes. Logs are in `~/Library/Logs`: `bootstrap-<job>.log` for each job, `bootstrap-timings.log` for when each finished, and `pi-update.log` for the Vibes update. Nothing in it needs a GitHub account or any other sign-in. Rerunning it is safe.
+It asks for the Mac password once, then installs and configures everything below and starts Pi. Everything installs at once in the background, each job waiting only for the ones it needs, so Pi starts within minutes. Logs are in `~/Library/Logs`: `bootstrap-<job>.log` for each job, `bootstrap-timings.log` for when each finished, and `pi-update.log` for the Vibes update. Nothing in it needs a GitHub account or any other sign-in. Rerunning it is safe, and so is running it on a Mac that is already in use: apps that are already there stay as they are, and Pi connects a Chrome that has been used before.
 
 ## What only you can do
 
