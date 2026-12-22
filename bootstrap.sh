@@ -22,6 +22,8 @@ export NVM_DIR="$HOME/.nvm"
 export HOMEBREW_NO_ASK=1 HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1
 # Homebrew tidies its downloads after each install, and fails if another brew is using them.
 export HOMEBREW_NO_INSTALL_CLEANUP=1
+# Trust the certificates this Mac trusts, as curl does: a company network that inspects traffic uses its own.
+export NODE_USE_SYSTEM_CA=1
 
 step() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
 note() { printf '  %s\n' "$1"; }
@@ -101,7 +103,9 @@ else
 fi
 
 # Nothing that opens a window may cover that prompt, so Chrome opens and Tailscale installs after it.
-until_accessibility() { [ "${BOOTSTRAP_NO_PI:-}" = 1 ] || until ax_on; do sleep 0.5; done; }
+until_accessibility() { [ "${BOOTSTRAP_NO_PI:-}" = 1 ] || until ax_on || skipped; do sleep 0.5; done; }
+# A company may block these permissions, so the user can go on without them (below).
+skipped() { [ -e "$STATE/skipped-permissions" ]; }
 
 touch "$HOME/.zprofile" "$HOME/.zshrc"
 
@@ -217,7 +221,11 @@ job_terminal_browser() {
   need core_tools claude
   brew_env && node_env || return 1
   command -v terminal-browser || brew install --cask --quiet terminal-browser || return 1
-  trust "$(readlink -f "$(command -v terminal-browser)")"
+  # The command is a script that starts an app beside it, so check the app and every other program there.
+  local folder path
+  folder="$(dirname "$(dirname "$(readlink -f "$(command -v terminal-browser)")")")"
+  while IFS= read -r path; do trust "$path"; done < <(
+    find "$folder" -name '*.app' -prune -print -o -type f -perm +111 -exec sh -c 'file -b "$1" | grep -q Mach-O' _ {} \; -print)
   [ -e "$HOME/.agents/skills/terminal-browser" ] ||
     # It asks on the terminal, where the Claude sign-in is waiting for a code, so start it without one.
     echo y | perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' terminal-browser setup
@@ -490,11 +498,18 @@ if [ "${BOOTSTRAP_NO_PI:-}" != 1 ]; then
   # Once this terminal has Accessibility: switch on the other two permissions Pi needs. They apply
   # to this terminal straight away or the next time it opens.
   job_permissions() {
-    until ax_on; do sleep 0.5; done
-    local app permission
+    until_accessibility
+    skipped && return 0
+    local app permission granting
     app="$(TERMINAL_ID="${__CFBundleIdentifier:-com.apple.Terminal}" osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier($.NSProcessInfo.processInfo.environment.objectForKey("TERMINAL_ID")).path.js')" || return 1
     for permission in screen-recording full-disk-access; do
-      osascript -l JavaScript "$ACCESS" grant "$permission" "$app" || return 1
+      osascript -l JavaScript "$ACCESS" grant "$permission" "$app" &
+      granting=$!
+      while kill -0 "$granting" 2>/dev/null; do
+        skipped && { kill "$granting"; return 0; }
+        sleep 0.2
+      done
+      wait "$granting" || return 1
     done
     osascript -l JavaScript -e 'ObjC.import("AppKit"); const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("com.apple.systempreferences"); if (Number(apps.count)) apps.objectAtIndex(0).terminate'
   }
@@ -502,6 +517,7 @@ if [ "${BOOTSTRAP_NO_PI:-}" != 1 ]; then
 
   job_connect_chrome() {
     need permissions chrome ui_harness && node_env || return 1
+    skipped && return 0
     node "$REPO/scripts/connect-chrome.mjs" "$UI_HARNESS" "$ACCESS"
     local code=$?
     # 3: Chrome takes no connections, because someone has used it here without allowing them.
@@ -517,7 +533,8 @@ if [ "${BOOTSTRAP_NO_PI:-}" != 1 ]; then
   # Items & Extensions stays with you: macOS ignores scripted clicks there.
   # Only Accessibility, not the other permissions: a box here could cover the password sheet they wait for.
   job_tailscale() {
-    until ax_on; do sleep 0.5; done
+    until_accessibility
+    ax_on || return 0
     until [ -e "$STATE/new-tailscale" ] || [ -e "$STATE/apps.ok" ] || [ -e "$STATE/apps.failed" ]; do sleep 1; done
     # One that was already here has had its first launch.
     [ -e "$STATE/new-tailscale" ] || return 0
@@ -550,22 +567,42 @@ if [ "${BOOTSTRAP_NO_PI:-}" = 1 ]; then
   exit 0
 fi
 
+step "Permissions"
+# Pi can work without these, and a company may block them, so don't insist. The sign-in page below
+# would cover macOS's boxes, so it waits for them.
+if [ ! -e "$STATE/permissions.ok" ] && [ ! -e "$STATE/permissions.failed" ]; then
+  ax_on || echo "Waiting for you to switch on Accessibility for this terminal (System Settings → Privacy & Security → Accessibility)."
+  echo "Bootstrap then switches on Screen Recording and Full Disk Access. If System Settings asks for your password or Touch ID, answer it."
+  echo "If your company blocks any of these, type skip and press Return: Pi then can't see or click on your screen."
+fi
+until [ -e "$STATE/permissions.ok" ] || [ -e "$STATE/permissions.failed" ]; do
+  answer=""
+  read -r -t 1 answer </dev/tty || true
+  [ "$answer" != skip ] || touch "$STATE/skipped-permissions"
+done
+if skipped; then note "skipped"; elif [ -e "$STATE/permissions.ok" ]; then note "on"; else note "not all on; Pi will look into it"; fi
+
 step "Claude sign-in"
 # Pi's Claude models run through Claude Code, so this sign-in is what lets Pi start /onboard.
 claude_signed_in() { grep -q '"loggedIn": true' <<<"$(claude auth status 2>/dev/null)"; }
+claude_account() { claude auth status 2>/dev/null | node -p 'const s = JSON.parse(require("fs").readFileSync(0)); [s.email, s.orgName, s.subscriptionType ?? s.authMethod].filter(Boolean).join(", ")'; }
 if ! need claude; then
   note "run /login in Pi"
 else
   node_env
   if claude_signed_in; then
-    note "already signed in"
+    # It may be a work account, or someone else's.
+    while true; do
+      account="$(claude_account)"
+      echo "Claude Code on this Mac is signed in: $account."
+      read -r -p "Use this account for Pi? [Y/n] " answer </dev/tty
+      case "$answer" in [Nn]*) ;; *) break ;; esac
+      echo "Sign in to the other account in the browser page that opens. Claude Code on this Mac will use it too."
+      claude auth login || true
+      [ "$(claude_account)" = "$account" ] || break
+      note "the account hasn't changed"
+    done
   else
-    # The sign-in page would cover macOS's Accessibility box, so it opens once that is answered and
-    # the other permissions, which use System Settings, are on.
-    ax_on || echo "Waiting for Accessibility (System Settings → Privacy & Security → Accessibility) before the Claude sign-in."
-    until ax_on; do sleep 0.5; done
-    echo "Switching on Screen Recording and Full Disk Access. If System Settings asks for your password or Touch ID, answer it."
-    need permissions || true
     echo "Sign in to Claude in the browser page that opens; everything else carries on meanwhile."
     claude auth login || true
     claude_signed_in || note "not signed in; run /login in Pi"
@@ -595,6 +632,13 @@ cat "$TIMINGS"
 
 # What each job covers, for /onboard, so Pi doesn't spend turns finding it out.
 covers() {
+  if skipped; then
+    case "$1" in
+      permissions) echo "nothing for macOS permissions: THE USER SKIPPED THEM, as their company may block them. Leave them off unless they ask"; return 0 ;;
+      connect_chrome) echo "nothing for Chrome. LEFT FOR YOU AND THE USER, now: connecting it (step 10 of /onboard) without screen control, so ask them to tick the box and choose Allow"; return 0 ;;
+    esac
+    [ "$1" != tailscale ] || ax_on || { echo "nothing for Tailscale's first boxes: if it was just installed, the user answers them"; return 0; }
+  fi
   case "$1" in
     core_tools) echo "tmux, ripgrep, jq, uv, gh and zsh-autosuggestions, from Homebrew" ;;
     media_tools) echo "ffmpeg, imagemagick and poppler, from Homebrew" ;;
@@ -608,7 +652,7 @@ covers() {
     ui_harness) echo "UI Harness" ;;
     connect_chrome) [ ! -e "$STATE/chrome-not-connected" ] || { echo "UI Harness's full-screen screenshot worked. LEFT FOR YOU, now: connecting Chrome (step 10 of /onboard), as it was already in use here without remote debugging"; return 0; }
       echo "Chrome past its first run, connected to UI Harness; a page read and a full-screen screenshot both worked" ;;
-    apps) echo "the apps in $REPO/Brewfile, Rex, Amp and agy, and the Dock" ;;
+    apps) echo "the apps in $REPO/Brewfile, Rex, Amp and agy, and the Dock, where any apps the user had added stay" ;;
     tailscale) echo "Tailscale's first boxes" ;;
     vibes_update) echo "vibes update (its log is $LOGS/pi-update.log), which ends with vibes check" ;;
     *) return 1 ;;

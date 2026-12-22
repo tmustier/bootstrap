@@ -70,8 +70,13 @@ function grant(service, appPath) {
   const info = $.NSBundle.bundleWithPath(appPath).infoDictionary
   const name = ObjC.unwrap(info.objectForKey('CFBundleDisplayName')) || ObjC.unwrap(info.objectForKey('CFBundleName')) || appPath.replace(/.*\/|\.app\/?$/g, '')
   // Asking for the access is what adds the terminal, switched off, to the list in System Settings.
-  if (service === 'screen-recording') $.CGRequestScreenCaptureAccess()
-  else $.NSFileManager.defaultManager.contentsOfDirectoryAtPathError($('~/Library/Safari').stringByExpandingTildeInPath, null)
+  if (service === 'screen-recording') {
+    // The process that shows macOS's permission boxes ignores this request if its box for Accessibility
+    // was denied. macOS starts it again when it's needed.
+    const stop = $.NSTask.launchedTaskWithLaunchPathArguments('/usr/bin/killall', ['-q', 'universalAccessAuthWarn'])
+    stop.waitUntilExit
+    $.CGRequestScreenCaptureAccess()
+  } else $.NSFileManager.defaultManager.contentsOfDirectoryAtPathError($('~/Library/Safari').stringByExpandingTildeInPath, null)
 
   $.NSWorkspace.sharedWorkspace.openURL($.NSURL.URLWithString(`x-apple.systempreferences:com.apple.preference.security?${pane}`))
   const inSettings = (match) => windows(SETTINGS).flatMap((w) => all(w)).find(match)
@@ -91,6 +96,9 @@ function grant(service, appPath) {
   let wasAsked = false
   while (!on()) {
     later()
+    // A company's settings can lock the switch.
+    const locked = toggle()
+    if (locked !== undefined && value(locked, 'AXEnabled') === false && !asked()) throw new Error(`${name}: ${service} is off and its switch is locked`)
     if (asked()) wasAsked = true
     else if (wasAsked && !wait(5, on)) throw new Error(`${name}: ${service} is still off; the password request was closed`)
     delay(0.2)

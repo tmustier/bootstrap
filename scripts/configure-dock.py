@@ -2,7 +2,7 @@
 """Configure macOS Dock persistent items from a small JSON manifest.
 
 Only the pinned Dock items are managed:
-- persistent-apps is set to the manifest order
+- persistent-apps is set to the manifest order, followed by any apps the user added
 - persistent-others is set from the manifest, defaulting to []
 
 The dynamic recent-apps section is intentionally left alone.
@@ -18,9 +18,10 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+MACOS_DEFAULT = Path("/System/Library/CoreServices/Dock.app/Contents/Resources/default.plist")
 DEFAULT_CONFIG = REPO_ROOT / "macos" / "dock.json"
 
 
@@ -137,6 +138,20 @@ def current_urls(plist: dict[str, Any]) -> list[str]:
     return urls
 
 
+def added_items(current: dict[str, Any], desired_urls: list[str]) -> list[dict[str, Any]]:
+    """The apps the user put in the Dock: neither in the manifest nor among those macOS starts with."""
+    with MACOS_DEFAULT.open("rb") as fh:
+        default = plistlib.load(fh)["persistent-apps"]
+    known = {app_url(item["tile-data"]["file-data"]["_CFURLString"]) for item in default} | set(desired_urls)
+    # Safari's place on disk, which macOS's own list gives by its shorter name.
+    known |= {url.replace("/System/Cryptexes/", "/System/Volumes/Preboot/Cryptexes/") for url in known}
+    return [
+        item
+        for url, item in existing_items_by_url(current).items()
+        if url not in known and Path(unquote(urlparse(url).path)).exists()
+    ]
+
+
 def labels_from_items(items: list[dict[str, Any]]) -> list[str]:
     labels = []
     for item in items:
@@ -167,6 +182,7 @@ def main() -> int:
     config = json.loads(args.config.read_text())
     current = run_defaults_export()
     desired, warnings = desired_items(config, current)
+    desired += added_items(current, current_urls({"persistent-apps": desired}))
     desired_urls = current_urls({"persistent-apps": desired})
     current_persistent_urls = current_urls(current)
     # Without persistent_others, the folders and stacks beside the Trash stay as they are.

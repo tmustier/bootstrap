@@ -1,5 +1,8 @@
 # Shell defaults from ~/bootstrap, loaded by ~/.zshrc before Vibes' shell extras.
 
+# Node trusts the certificates this Mac trusts, such as a company network's.
+export NODE_USE_SYSTEM_CA=1
+
 bootstrap_path_prepend() {
   [ -d "$1" ] || return 0
   case ":$PATH:" in
