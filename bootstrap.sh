@@ -173,6 +173,8 @@ if [ -n "$here" ] && [ -f "$here/Brewfile" ] && [ -f "$here/bootstrap.sh" ]; the
   REPO="$here"
 else
   REPO="$HOME/bootstrap"
+  # Leave a different folder of that name alone.
+  if [ -n "$(ls -A "$REPO" 2>/dev/null)" ] && [ ! -f "$REPO/scripts/macos-access.js" ]; then REPO="$HOME/tmustier-bootstrap"; fi
   if [ -d "$REPO/.git" ]; then
     git -C "$REPO" pull --ff-only --quiet || note "could not update $REPO; using it as it is"
   else
