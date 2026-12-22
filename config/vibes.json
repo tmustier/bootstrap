@@ -1,0 +1,8 @@
+{
+  "features": {
+    "background-compaction": true,
+    "cachemire": true,
+    "meantime": true,
+    "mcp-broker": true
+  }
+}

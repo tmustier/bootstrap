@@ -1,0 +1,11 @@
+# Apps every Mac gets. Pi installs anything else when a task needs it.
+cask "chatgpt"
+cask "codex"          # the command line, as on Thomas's Mac; the desktop app is "codex-app"
+cask "ghostty"
+cask "google-chrome"
+cask "granola"
+cask "linear"
+cask "notion"
+cask "slack"
+cask "tailscale-app"
+cask "whatsapp"

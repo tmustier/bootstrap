@@ -1,0 +1,43 @@
+name: Test on a fresh Mac
+
+# Runs bootstrap.sh on a clean macOS runner (the pushed version after a push, otherwise the README's
+# command), to catch upstream changes such as a
+# renamed Homebrew app or a moved download before the next real Mac needs it.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # agent-default (not a user rule): 2026-12-19. Weekly, Monday 06:00 UTC.
+    - cron: "0 6 * * 1"
+
+jobs:
+  bootstrap:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'push'
+      - name: Run bootstrap.sh
+        if: github.event_name == 'push'
+        env:
+          BOOTSTRAP_NO_PI: "1"
+        run: ./bootstrap.sh
+      - name: Run the README's command
+        if: github.event_name != 'push'
+        env:
+          BOOTSTRAP_NO_PI: "1"
+        run: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/tmustier/bootstrap/main/bootstrap.sh)"
+      - name: Check the result
+        run: |
+          set -x
+          for app in "Google Chrome" Ghostty Granola Slack Notion Linear Tailscale ChatGPT WhatsApp Rex Amp; do
+            test -d "/Applications/$app.app"
+          done
+          export PATH="$HOME/.local/bin:$PATH"
+          . "$HOME/.nvm/nvm.sh"
+          pi --version
+          test -L "$HOME/.pi/agent/vibes.json"
+          grep -q knowledge-base "$HOME/.pi/agent/mcp.json"
+          command -v codex claude agy
+          vibes check

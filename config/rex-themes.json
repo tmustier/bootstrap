@@ -1,0 +1,169 @@
+[
+  {
+    "id": "custom-8B2C2E6E-1709-4F9F-909E-88146688115A",
+    "appearance": "dark",
+    "palette": {
+      "foreground": {
+        "alpha": 1,
+        "blue": 0.952941,
+        "colorSpace": "srgb",
+        "green": 0.929412,
+        "red": 0.901961
+      },
+      "background": {
+        "alpha": 1,
+        "blue": 0.2,
+        "colorSpace": "srgb",
+        "green": 0.17254901960784313,
+        "red": 0.1607843137254902
+      },
+      "cursorText": {
+        "alpha": 1,
+        "blue": 1,
+        "colorSpace": "srgb",
+        "green": 0.756863,
+        "red": 0.435294
+      },
+      "selectionForeground": {
+        "alpha": 1,
+        "blue": 0.090196,
+        "colorSpace": "srgb",
+        "green": 0.066667,
+        "red": 0.05098
+      },
+      "selectionBackground": {
+        "alpha": 1,
+        "blue": 0.952941,
+        "colorSpace": "srgb",
+        "green": 0.929412,
+        "red": 0.901961
+      },
+      "cursor": {
+        "alpha": 1,
+        "blue": 0.968627,
+        "colorSpace": "srgb",
+        "green": 0.505882,
+        "red": 0.184314
+      },
+      "ansi": [
+        {
+          "alpha": 1,
+          "blue": 0.345098,
+          "colorSpace": "srgb",
+          "green": 0.309804,
+          "red": 0.282353
+        },
+        {
+          "alpha": 1,
+          "blue": 0.447059,
+          "colorSpace": "srgb",
+          "green": 0.482353,
+          "red": 1
+        },
+        {
+          "alpha": 1,
+          "blue": 0.313725,
+          "colorSpace": "srgb",
+          "green": 0.72549,
+          "red": 0.247059
+        },
+        {
+          "alpha": 1,
+          "blue": 0.133333,
+          "colorSpace": "srgb",
+          "green": 0.6,
+          "red": 0.823529
+        },
+        {
+          "alpha": 1,
+          "blue": 1,
+          "colorSpace": "srgb",
+          "green": 0.65098,
+          "red": 0.345098
+        },
+        {
+          "alpha": 1,
+          "blue": 1,
+          "colorSpace": "srgb",
+          "green": 0.54902,
+          "red": 0.737255
+        },
+        {
+          "alpha": 1,
+          "blue": 0.811765,
+          "colorSpace": "srgb",
+          "green": 0.772549,
+          "red": 0.223529
+        },
+        {
+          "alpha": 1,
+          "blue": 0.768627,
+          "colorSpace": "srgb",
+          "green": 0.729412,
+          "red": 0.694118
+        },
+        {
+          "alpha": 1,
+          "blue": 0.505882,
+          "colorSpace": "srgb",
+          "green": 0.462745,
+          "red": 0.431373
+        },
+        {
+          "alpha": 1,
+          "blue": 0.596078,
+          "colorSpace": "srgb",
+          "green": 0.631373,
+          "red": 1
+        },
+        {
+          "alpha": 1,
+          "blue": 0.392157,
+          "colorSpace": "srgb",
+          "green": 0.827451,
+          "red": 0.337255
+        },
+        {
+          "alpha": 1,
+          "blue": 0.254902,
+          "colorSpace": "srgb",
+          "green": 0.701961,
+          "red": 0.890196
+        },
+        {
+          "alpha": 1,
+          "blue": 1,
+          "colorSpace": "srgb",
+          "green": 0.752941,
+          "red": 0.47451
+        },
+        {
+          "alpha": 1,
+          "blue": 1,
+          "colorSpace": "srgb",
+          "green": 0.658824,
+          "red": 0.823529
+        },
+        {
+          "alpha": 1,
+          "blue": 0.866667,
+          "colorSpace": "srgb",
+          "green": 0.831373,
+          "red": 0.337255
+        },
+        {
+          "alpha": 1,
+          "blue": 1,
+          "colorSpace": "srgb",
+          "green": 1,
+          "red": 1
+        }
+      ]
+    },
+    "source": {
+      "manual": {}
+    },
+    "createdAt": 813174563.105658,
+    "name": "Merino Dark — Ghostty Grey"
+  }
+]

@@ -1,0 +1,6 @@
+# Soft grey background (#292c33) rather than pure black.
+background = #292c33
+
+# Left Option sends Alt/Esc+ to terminal apps; right Option remains available
+# for macOS character composition (including # on a British keyboard layout).
+macos-option-as-alt = left

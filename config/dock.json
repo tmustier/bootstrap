@@ -1,0 +1,10 @@
+{
+  "persistent_apps": [
+    { "label": "Google Chrome", "path": "/Applications/Google Chrome.app" },
+    { "label": "Messages", "path": "/System/Applications/Messages.app" },
+    { "label": "WhatsApp", "path": "/Applications/WhatsApp.app" },
+    { "label": "Tailscale", "path": "/Applications/Tailscale.app" },
+    { "label": "Rex", "path": "/Applications/Rex.app" },
+    { "label": "Amp", "path": "/Applications/Amp.app" }
+  ]
+}

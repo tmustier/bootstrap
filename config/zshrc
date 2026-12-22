@@ -1,0 +1,18 @@
+# Shell defaults from ~/bootstrap, loaded by ~/.zshrc before Vibes' shell extras.
+
+bootstrap_path_prepend() {
+  [ -d "$1" ] || return 0
+  case ":$PATH:" in
+    *":$1:"*) ;;
+    *) export PATH="$1:$PATH" ;;
+  esac
+}
+bootstrap_path_prepend "$HOME/.pi/agent/bin"
+bootstrap_path_prepend "$HOME/.local/bin"
+bootstrap_path_prepend "$HOME/bin"
+
+# Case-insensitive tab completion. Vibes skips its own compinit once this has run.
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
+autoload -Uz compinit
+compinit
+

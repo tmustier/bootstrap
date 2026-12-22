@@ -1,0 +1,31 @@
+#!/bin/bash
+# This repository is public, and GitHub keeps serving a commit by its ID after a force push replaces
+# it. So before anything is pushed, refuse new commits that name one of the owner's private
+# repositories or carry a real email address, and refuse to replace commits already pushed. GitHub's
+# push protection covers passwords and keys. bootstrap.sh switches this on for its checkout.
+set -euo pipefail
+owner="$(sed -E 's#^.*github\.com[:/]([^/]+)/.*#\1#' <<<"$2")"
+this="$(basename "$2" .git)"
+stop() { printf 'push stopped: %s\n' "$1" >&2; exit 1; }
+
+private="$(gh repo list "$owner" --visibility private --limit 10000 --json name --jq '.[].name')" ||
+  stop "couldn't list $owner's private repositories to check for them (is gh signed in?)"
+
+while read -r _ new _ old; do
+  [[ "$new" =~ ^0+$ ]] && continue
+  range=("$new")
+  if [[ ! "$old" =~ ^0+$ ]]; then
+    git merge-base --is-ancestor "$old" "$new" 2>/dev/null || stop "it would replace commits that are already public; add a new commit instead"
+    range+=("^$old")
+  fi
+  emails="$(git log --format='%ae%n%ce' "${range[@]}" | grep -vE '@users\.noreply\.github\.com$|^noreply@github\.com$' | sort -u || true)"
+  [ -z "$emails" ] || stop "commits carry a real email address: $emails"
+  # Commit messages, file names and added lines.
+  text="$(git log --format='%B' "${range[@]}"; git log -p -m --format= "${range[@]}" | grep '^+' || true)"
+  while IFS= read -r name; do
+    [ -n "$name" ] && [ "$name" != "$this" ] || continue
+    # A name that is also an ordinary word counts only as a repository or a folder.
+    case "$name" in *[-_.0-9]*) before='(^|[^A-Za-z0-9_-])' ;; *) before="($owner/|~/|HOME/)" ;; esac
+    ! grep -qiE "$before${name//./\\.}([^A-Za-z0-9_-]|\$)" <<<"$text" || stop "a commit names the private repository $name"
+  done <<<"$private"
+done
